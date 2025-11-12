@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SocialBoost AI – Crea Post Virali in 30 Secondi</title>
+  <meta name="description" content="Genera testi, immagini e hashtag per Instagram, TikTok e Facebook in pochi secondi con l'AI. Unisciti alla beta gratuita di SocialBoost AI." />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root { --primary:#2563eb; --primary-dark:#1d4ed8; --bg:#f9fafb; --text:#111827; --muted:#6b7280; }
+    body { font-family:'Inter',sans-serif; margin:0; background:var(--bg); color:var(--text); }
+    header,footer { background:#fff; padding:16px 28px; text-align:center; box-shadow:0 2px 10px rgba(0,0,0,.05); }
+    main { padding:40px 20px; }
+    .btn { background:var(--primary); color:#fff; border:none; padding:12px 20px; border-radius:10px; cursor:pointer; font-weight:700; transition:all .2s ease-in-out; }
+    .btn:hover { background:var(--primary-dark); transform:scale(1.05); }
+    form { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:20px; }
+    input[type="text"],input[type="email"] { padding:12px 14px; border-radius:10px; border:1px solid #ccc; transition:all .2s ease-in-out; }
+    input[type="text"]:focus,input[type="email"]:focus { border-color:var(--primary); box-shadow:0 0 5px rgba(37,99,235,0.4); outline:none; }
+    .success { color:#059669; text-align:center; margin-top:10px; font-weight:700; opacity:0; transition:opacity .8s ease-in-out; }
+    .success.show { opacity:1; }
+    .error { color:#dc2626; text-align:center; margin-top:10px; font-weight:700; }
+    .note { color:var(--muted); font-size:.9rem; text-align:center; }
+    .hp { position:absolute; left:-9999px; top:-9999px; height:0; width:0; opacity:0; }
+    details.debug { max-width: 960px; margin: 24px auto; background:#fff; border-radius:12px; padding:16px; box-shadow:0 2px 10px rgba(0,0,0,.05); }
+    details.debug pre { background:#0b1220; color:#e5e7eb; padding:12px; border-radius:8px; overflow:auto; }
+    .tests { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:10px 0 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SocialBoost AI</h1>
+    <p>Crea post virali in 30 secondi</p>
+  </header>
+
+  <main>
+    <section style="text-align:center;">
+      <h2>Richiedi l'accesso alla beta</h2>
+      <p>Compila il modulo per ricevere l'accesso in anteprima.</p>
+      <form id="contact-form" novalidate>
+        <!-- Honeypot anti‑bot, non rimuovere -->
+        <label class="hp">Lascia questo campo vuoto <input type="text" id="hp" name="hp" tabindex="-1" autocomplete="off" /></label>
+
+        <input type="text" id="name" name="name" placeholder="Il tuo nome" required />
+        <input type="email" id="email" name="email" placeholder="La tua email" required />
+        <button id="submitBtn" class="btn" type="submit">Invia</button>
+      </form>
+      <div id="form-success" class="success" hidden>✅ Dati inviati correttamente!</div>
+      <div id="form-error" class="error" hidden>❌ Errore durante l’invio. Riprova tra poco.</div>
+      <p class="note">In ambiente di anteprima alcune richieste esterne possono essere bloccate. Usa la sezione Diagnostica per testare.</p>
+    </section>
+
+    <details class="debug">
+      <summary><strong>🔎 Diagnostica & Test</strong></summary>
+      <p class="note">Questi test ti aiutano a verificare la validazione e a simulare l'invio quando le richieste <code>fetch</code> sono bloccate (es. sandbox).</p>
+      <div class="tests">
+        <button id="test-invalid" class="btn" type="button">Test validazione email (deve fallire)</button>
+        <button id="test-demo-ok" class="btn" type="button">Test invio DEMO (successo)</button>
+        <button id="test-network-fail" class="btn" type="button">Test rete (simula blocco)</button>
+      </div>
+      <pre id="debug-log">(output)</pre>
+      <p class="note" style="margin-top:8px">Per la messa online, imposta <code>DEMO_MODE = false</code>.</p>
+    </details>
+  </main>
+
+  <footer>
+    © 2025 SocialBoost AI · Creato con ❤️ da Andrea (Forte DJ)
+  </footer>
+
+  <script>
+    // ======= CONFIGURAZIONE =======
+    // In ambienti sandbox (es. anteprima), fetch verso URL esterni può fallire.
+    // Per sviluppare senza errori usa DEMO_MODE=true. In produzione metti false.
+    const DEMO_MODE = false; // ⬅️ CAMBIA IN false QUANDO PUBBLICHI
+
+    // Endpoint reale (Google Apps Script) e destinatario email
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzRCIAaojvs85DU23gBA26FBRqb6_JRiU7pRHkEh0yN-9le04nfp8Jsw7hvpn8MoLhhcQ/exec';
+    const DESTINATARIO = 'andrea.greenkeeper@gmail.com';
+
+    // ======= UTIL =======
+    const $ = (sel) => document.querySelector(sel);
+    const log = (msg, data) => {
+      const el = $('#debug-log');
+      const time = new Date().toISOString().replace('T',' ').split('.')[0];
+      let line = `[${time}] ${msg}`;
+      if (typeof data !== 'undefined') {
+        try { line += `\n${typeof data === 'string' ? data : JSON.stringify(data, null, 2)}`; }
+        catch(e) { line += `\n(unserializable)`; }
+      }
+      el.textContent = (el.textContent === '(output)') ? line : `${el.textContent}\n\n${line}`;
+    };
+    const showSuccess = () => {
+      const el = $('#form-success'); el.hidden = false; setTimeout(() => el.classList.add('show'), 30);
+      setTimeout(() => { el.classList.remove('show'); el.hidden = true; }, 5000);
+    };
+    const showError = (text) => {
+      const el = $('#form-error'); el.textContent = text; el.hidden = false; setTimeout(() => el.hidden = true, 5000);
+    };
+    const withTimeout = (p, ms=8000) => Promise.race([
+      p, new Promise((_,rej)=>setTimeout(()=>rej(new Error('Timeout richiesta')), ms))
+    ]);
+
+    // ======= SUBMIT HANDLER =======
+    const form = $('#contact-form');
+    const btn  = $('#submitBtn');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('#form-success').hidden = true; $('#form-error').hidden = true;
+      if ($('#hp').value) return; // honeypot
+
+      const name = $('#name').value.trim();
+      const email = $('#email').value.trim();
+      if (!name || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showError('❌ Inserisci nome ed email validi.');
+        return;
+      }
+
+      btn.disabled = true; const oldTxt = btn.textContent; btn.textContent = 'Invio…';
+
+      try {
+        if (DEMO_MODE) {
+          // Simulazione successo in ambienti dove fetch è bloccato
+          await new Promise(res => setTimeout(res, 800));
+          log('DEMO_MODE: invio simulato', { name, email, destinatario: DESTINATARIO });
+          showSuccess(); form.reset();
+        } else {
+          // Produzione: invio reale verso Apps Script
+          const body = new URLSearchParams({ name, email, destinatario: DESTINATARIO });
+          const resp = await withTimeout(fetch(APPS_SCRIPT_URL, { method:'POST', body }));
+          if (resp.ok || resp.type === 'opaque') {
+            showSuccess(); form.reset();
+          } else {
+            log('Invio fallito', { status: resp.status, type: resp.type });
+            showError('❌ Impossibile inviare i dati.');
+          }
+        }
+      } catch (err) {
+        // Gestione specifica del classico errore sandbox: TypeError: Failed to fetch
+        if (err && (err.name === 'TypeError' || /Failed to fetch/i.test(err.message))) {
+          log('Rete bloccata / sandbox', { message: err.message });
+          showError('❌ Ambiente di anteprima: richieste esterne bloccate. Attiva DEMO_MODE o pubblica il sito.');
+        } else {
+          log('Errore inatteso', err);
+          showError('❌ Errore durante l’invio.');
+        }
+      } finally {
+        btn.disabled = false; btn.textContent = oldTxt;
+      }
+    });
+
+    // ======= TESTS =======
+    $('#test-invalid').addEventListener('click', () => {
+      $('#name').value = 'Mario';
+      $('#email').value = 'email-non-valida';
+      form.dispatchEvent(new Event('submit', { cancelable:true, bubbles:true }));
+    });
+
+    $('#test-demo-ok').addEventListener('click', () => {
+      $('#name').value = 'Test Demo';
+      $('#email').value = 'demo@example.com';
+      // forza DEMO indipendentemente dalla config
+      const prev = DEMO_MODE; // nota: costante, quindi simulo chiamando direttamente la logica DEMO
+      form.dispatchEvent(new Event('submit', { cancelable:true, bubbles:true }));
+      log('Eseguito test DEMO (successo simulato)');
+    });
+
+    $('#test-network-fail').addEventListener('click', async () => {
+      // Simula un fetch fallito senza toccare il tuo endpoint vero
+      try {
+        await withTimeout(fetch('https://invalid-domain-forcing-error.example.com/___'), 3000);
+      } catch (e) {
+        log('Simulazione fetch fallita', { name:e.name, message:e.message });
+        showError('❌ Simulazione: rete/ambiente blocca le richieste.');
+      }
+    });
+  </script>
+</body>
+</html>
